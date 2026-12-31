@@ -40,25 +40,48 @@
     sections.forEach(s => io.observe(s));
   }
 
-  // Portfolio filters
-  const chips = [...document.querySelectorAll('.chip[data-filter]')];
-  const projects = [...document.querySelectorAll('#work .project[data-tags]')];
-  const count = document.querySelector('#filter-count');
-  const applyFilter = f => {
-    let shown = 0;
-    projects.forEach(p => {
-      const on = f === 'all' || p.dataset.tags.split(' ').includes(f);
-      p.hidden = !on; if (on) shown++;
+  // Project showcase (tabs)
+  const tabs = [...document.querySelectorAll('.showcase [role="tab"]')];
+  const selectTab = (tab, focus) => {
+    if (!tab) return;
+    const run = () => tabs.forEach(t => {
+      const on = t === tab;
+      t.setAttribute('aria-selected', String(on));
+      t.tabIndex = on ? 0 : -1;
+      const panel = document.getElementById(t.getAttribute('aria-controls'));
+      if (panel) panel.hidden = !on;
     });
-    chips.forEach(c => c.setAttribute('aria-pressed', String(c.dataset.filter === f)));
-    if (count) count.textContent = `${shown} ${shown === 1 ? 'project' : 'projects'}`;
-  };
-  chips.forEach(c => c.addEventListener('click', () => {
-    const run = () => applyFilter(c.dataset.filter);
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (document.startViewTransition && !reduce) document.startViewTransition(run); else run();
-  }));
-  if (chips.length) applyFilter('all');
+    if (document.startViewTransition && !reduce && tab.getAttribute('aria-selected') !== 'true') document.startViewTransition(run); else run();
+    if (focus) tab.focus();
+    const list = tab.parentElement;
+    if (list && list.scrollWidth > list.clientWidth) {
+      list.scrollTo({ left: tab.offsetLeft - (list.clientWidth - tab.offsetWidth) / 2, behavior: 'smooth' });
+    }
+  };
+  tabs.forEach((t, i) => {
+    t.addEventListener('click', () => selectTab(t));
+    t.addEventListener('keydown', e => {
+      const keys = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 };
+      if (e.key in keys) { e.preventDefault(); selectTab(tabs[(i + keys[e.key] + tabs.length) % tabs.length], true); }
+      else if (e.key === 'Home') { e.preventDefault(); selectTab(tabs[0], true); }
+      else if (e.key === 'End') { e.preventDefault(); selectTab(tabs[tabs.length - 1], true); }
+    });
+  });
+  // Links to a project (proof strip, shared #project-... links) open its tab
+  const openFromHash = hash => {
+    const tab = tabs.find(t => '#' + t.getAttribute('aria-controls') === hash);
+    if (!tab) return false;
+    selectTab(tab);
+    document.getElementById('work')?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    return true;
+  };
+  document.addEventListener('click', e => {
+    const a = e.target.closest('a[href^="#project-"]');
+    if (a && openFromHash(a.getAttribute('href'))) { e.preventDefault(); history.replaceState(null, '', a.getAttribute('href')); }
+  });
+  if (location.hash.startsWith('#project-')) openFromHash(location.hash);
+  window.addEventListener('hashchange', () => { if (location.hash.startsWith('#project-')) openFromHash(location.hash); });
 
   // Copy email
   document.querySelectorAll('[data-copy]').forEach(btn => {
