@@ -24,6 +24,57 @@
   const year = document.querySelector('#year');
   if (year) year.textContent = new Date().getFullYear();
 
+  // Highlight the nav link for the section in view
+  const links = [...document.querySelectorAll('.nav a[href^="#"]:not(.nav-cta)')];
+  const sections = links.map(a => document.querySelector(a.getAttribute('href'))).filter(Boolean);
+  if ('IntersectionObserver' in window && sections.length) {
+    const io = new IntersectionObserver(entries => {
+      entries.forEach(en => {
+        if (!en.isIntersecting) return;
+        links.forEach(a => {
+          if (a.getAttribute('href') === '#' + en.target.id) a.setAttribute('aria-current', 'true');
+          else a.removeAttribute('aria-current');
+        });
+      });
+    }, { rootMargin: '-45% 0px -50% 0px' });
+    sections.forEach(s => io.observe(s));
+  }
+
+  // Portfolio filters
+  const chips = [...document.querySelectorAll('.chip[data-filter]')];
+  const projects = [...document.querySelectorAll('#work .project[data-tags]')];
+  const count = document.querySelector('#filter-count');
+  const applyFilter = f => {
+    let shown = 0;
+    projects.forEach(p => {
+      const on = f === 'all' || p.dataset.tags.split(' ').includes(f);
+      p.hidden = !on; if (on) shown++;
+    });
+    chips.forEach(c => c.setAttribute('aria-pressed', String(c.dataset.filter === f)));
+    if (count) count.textContent = `${shown} ${shown === 1 ? 'project' : 'projects'}`;
+  };
+  chips.forEach(c => c.addEventListener('click', () => {
+    const run = () => applyFilter(c.dataset.filter);
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (document.startViewTransition && !reduce) document.startViewTransition(run); else run();
+  }));
+  if (chips.length) applyFilter('all');
+
+  // Copy email
+  document.querySelectorAll('[data-copy]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(btn.dataset.copy);
+        btn.textContent = 'Copied';
+      } catch (e) {
+        btn.textContent = 'Selected';
+        const r = document.createRange(); const el = btn.previousElementSibling;
+        if (el) { r.selectNodeContents(el); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }
+      }
+      setTimeout(() => { btn.textContent = 'Copy'; }, 2000);
+    });
+  });
+
   // Contact form: sends through FormSubmit to hello@bravectra.com, falls back to email.
   const form = document.querySelector('#contact-form');
   if (!form) return;
